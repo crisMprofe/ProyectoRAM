@@ -1,13 +1,12 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import ErrorHandler, { useErrorHandler } from "../utils/ErrorHandler";
 import { administradorSchema } from "../utils/validatorYup";
 import NotificationManager from "../utils/NotificationManager";
-import SelectInstitucion from "../componentes/SelectInstitucion";
+import InstitucionBanner from "../componentes/Institucion_Banner";
 import "../estilos/colores.css";
 import "../estilos/registro.css";
 
-
-function Registro({ setPantalla, institucionId, institucionNombre }) {
+function Registro({ setPantalla, institucionId, institucionNombre: institucionNombreProp }) {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [nombre, setNombre] = useState("");
@@ -16,14 +15,33 @@ function Registro({ setPantalla, institucionId, institucionNombre }) {
   const [rol, setRol] = useState("");
   const [notif, setNotif] = useState({ error: null, mensaje: "" });
   const [mostrarSolicitud, setMostrarSolicitud] = useState(false);
-  // ErrorHandler hook
+  const [institucionNombre, setInstitucionNombre] = useState(institucionNombreProp || "");
+  
   const { error, clearError, handleAsync, setValidationError, formatError } = useErrorHandler();
+
+  useEffect(() => {
+    async function fetchInstitucion() {
+      const storedId = institucionId || localStorage.getItem("institucionId");
+      if (!storedId) return;
+      try {
+        const res = await fetch(`http://localhost:3000/api/instituciones/${storedId}`);
+        const data = await res.json();
+        if (res.ok && data.institucion && data.institucion.nombre) {
+          setInstitucionNombre(data.institucion.nombre);
+        }
+      } catch (err) {
+        console.error("Error al obtener institución:", err);
+      }
+    }
+    if (!institucionNombre) {
+      fetchInstitucion();
+    }
+  }, [institucionId, institucionNombre]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     clearError();
     setNotif({ error: null, mensaje: "" });
-    // Validar con Yup
     try {
       await administradorSchema.validate({ nombre, apellido, email, password, confirmarPassword: password, dni: "12345678", rol });
     } catch (validationError) {
@@ -83,6 +101,7 @@ function Registro({ setPantalla, institucionId, institucionNombre }) {
 
   return (
     <div className="registro-container">
+      <InstitucionBanner nombreInstitucion={institucionNombre} />
       <h2>Registro de usuario</h2>
       <form onSubmit={handleSubmit}>
         <input
@@ -100,7 +119,7 @@ function Registro({ setPantalla, institucionId, institucionNombre }) {
           required
         />
         <input
-            // ...existing code...
+          type="text"
           placeholder="Nombre"
           value={nombre}
           onChange={e => setNombre(e.target.value)}
@@ -139,11 +158,6 @@ function Registro({ setPantalla, institucionId, institucionNombre }) {
         >
           {mostrarSolicitud ? "Ocultar solicitud de código" : "Solicitar código de invitación"}
         </button>
-        {institucionNombre && (
-          <div style={{ margin: "1rem 0", fontWeight: "bold", color: "#2980b9" }}>
-            Institución: {institucionNombre}
-          </div>
-        )}
         <button type="submit">Registrarse</button>
         <button type="button" className="registro-link" onClick={() => setPantalla("login")}>Volver al login</button>
       </form>
@@ -183,11 +197,6 @@ function Registro({ setPantalla, institucionId, institucionNombre }) {
               required
               style={{ marginBottom: "0.5rem", background: '#eaeaea', fontWeight: 'bold' }}
             />
-            {institucionNombre && (
-              <div style={{ marginBottom: "0.5rem", fontWeight: "bold", color: "#2980b9" }}>
-                Institución: {institucionNombre}
-              </div>
-            )}
             <button type="submit" className="registro-link" style={{ marginTop: "0.5rem" }}>Enviar solicitud</button>
           </form>
         </div>
